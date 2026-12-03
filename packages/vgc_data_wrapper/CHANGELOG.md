@@ -1,5 +1,12 @@
 # vgc_data_wrapper
 
+## 0.4.8
+
+### Patch Changes
+
+- c1d3502: Double physical move power with Toxic Boost in Pokémon Champions while poisoned or badly poisoned, and retain the 1.5× main-series multiplier. Facade now doubles in the applicable status conditions and stacks with Toxic Boost.
+- c1170c5: Normalize ability names from Pokémon inputs and Showdown imports, accept recognized ability aliases in AI damage inputs, and report unknown ability names at the AI validation boundary. Scale Dragon Energy with remaining HP and apply the minimum damage of 1 to non-immune targets.
+
 ## 0.4.7
 
 ### Patch Changes
