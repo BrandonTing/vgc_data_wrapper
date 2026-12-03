@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { Battle, createMove, Pokemon } from "../../src";
 import { getBasePower } from "../../src/damage/basePower";
+import { getPower } from "../../src/damage/power";
 import { genTestMon, getDamangeNumberFromResult } from "./utils";
 
 test("Supreme Overlord", () => {
@@ -1019,4 +1020,42 @@ test("minimum Dragon Energy damage still respects type immunity", () => {
 	expect(getDamangeNumberFromResult(battle.getDamage())).toEqual(
 		Array<number>(16).fill(0),
 	);
+});
+
+test("Champions Zangoose stacks Facade and Toxic Boost to 280 power", () => {
+	const attacker = new Pokemon({
+		id: 335,
+		name: "Zangoose",
+		stats: { attack: 135 },
+	});
+	const defender = new Pokemon({ stats: { defense: 100, hp: 200 } });
+	const move = createMove({
+		id: 263,
+		base: 70,
+		type: "Normal",
+		category: "Physical",
+	});
+	const options = { attacker, defender, move, field: {} };
+	const battle = new Battle(options);
+
+	expect(getPower(options).operator).toBe(70);
+	attacker.status = "Badly Poisoned";
+	expect(getPower(options).operator).toBe(140);
+
+	attacker.ability = "Toxic Boost";
+	expect(getPower(options).operator).toBe(280);
+	const result = battle.getDamage();
+	const equivalentMove = createMove({
+		base: 280,
+		type: "Normal",
+		category: "Physical",
+	});
+	const equivalent = new Battle({
+		attacker: new Pokemon({ stats: { attack: 135 } }),
+		defender,
+		move: equivalentMove,
+	}).getDamage();
+	expect(result.rolls).toEqual(equivalent.rolls);
+	expect(result.factors.attacker.ability).toBe(true);
+	expect(result.factors.attacker.status).toBe(true);
 });
