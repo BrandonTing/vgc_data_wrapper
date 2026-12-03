@@ -167,7 +167,7 @@ function modifyByAttackerAbility({
 		(attacker.status === "Poisoned" || attacker.status === "Badly Poisoned") &&
 		move.category === "Physical"
 	) {
-		return getFactor(1.5, {
+		return getFactor(attacker.statRuleset === "champions" ? 2 : 1.5, {
 			attacker: {
 				status: true,
 			},
@@ -259,7 +259,13 @@ function modifyByMoveEffect({
 		};
 	}
 	// Facade
-	if (move.id === 263 && attacker.status === "Burned") {
+	if (
+		move.id === 263 &&
+		(attacker.status === "Burned" ||
+			attacker.status === "Paralyzed" ||
+			attacker.status === "Poisoned" ||
+			attacker.status === "Badly Poisoned")
+	) {
 		return {
 			operator: 2,
 			factors: {

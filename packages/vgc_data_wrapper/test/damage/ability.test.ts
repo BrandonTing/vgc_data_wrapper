@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
-import { Battle, createMove } from "../../src";
+import { Battle, createMove, Pokemon } from "../../src";
+import { getBasePower } from "../../src/damage/basePower";
+import { getPower } from "../../src/damage/power";
 import { genTestMon, getDamangeNumberFromResult } from "./utils";
 
 test("Supreme Overlord", () => {
@@ -844,4 +846,216 @@ test("Unaware remains compatible with Sacred Sword defense-stage ignoring", () =
 	damage = battle.getDamage();
 	expect(getDamangeNumberFromResult(damage)).toEqual(expected);
 	expect(damage.factors.attacker.ability).toBe(true);
+});
+
+// Rolls independently checked with @smogon/calc 0.12.0 (Gen 9).
+const dragonMawCases = [
+	{
+		name: "Dragon Claw",
+		move: createMove({
+			id: 337,
+			base: 80,
+			type: "Dragon",
+			category: "Physical",
+		}),
+		without: [67, 69, 69, 70, 72, 72, 73, 73, 75, 75, 76, 76, 78, 78, 79, 81],
+		with: [
+			102, 103, 105, 106, 108, 108, 109, 111, 112, 114, 114, 115, 117, 118, 120,
+			121,
+		],
+		applies: true,
+	},
+	{
+		name: "Draco Meteor",
+		move: createMove({
+			id: 434,
+			base: 130,
+			type: "Dragon",
+			category: "Special",
+		}),
+		without: [
+			109, 111, 112, 114, 115, 117, 118, 120, 120, 121, 123, 124, 126, 127, 129,
+			130,
+		],
+		with: [
+			165, 166, 169, 171, 172, 175, 177, 178, 180, 183, 184, 186, 189, 190, 192,
+			195,
+		],
+		applies: true,
+	},
+	{
+		name: "Earthquake in doubles",
+		move: createMove({
+			id: 89,
+			base: 100,
+			type: "Ground",
+			target: "allAdjacent",
+		}),
+		without: [43, 43, 44, 44, 45, 45, 46, 46, 47, 47, 48, 48, 49, 49, 50, 51],
+		with: [43, 43, 44, 44, 45, 45, 46, 46, 47, 47, 48, 48, 49, 49, 50, 51],
+		applies: false,
+	},
+];
+
+test.each(dragonMawCases)("Dragon's Maw with $name", (scenario) => {
+	const attackerInfo = {
+		types: ["Dragon"] as ["Dragon"],
+		stats: { attack: 150, specialAttack: 150 },
+	};
+	const defender = new Pokemon({
+		stats: { defense: 100, specialDefense: 100 },
+	});
+	const battle = new Battle({
+		attacker: new Pokemon(attackerInfo),
+		defender,
+		move: scenario.move,
+	});
+	const baseline = battle.getDamage();
+	expect(getDamangeNumberFromResult(baseline)).toEqual(scenario.without);
+	expect(baseline.factors.attacker.ability).toBeUndefined();
+
+	for (const ability of [
+		"Dragon's Maw",
+		"Dragon’s Maw",
+		"Dragon‘s Maw",
+		"Dragon＇s Maw",
+		"Dragon's Maw ",
+		"dragonsmaw",
+	]) {
+		battle.setPokemon("attacker", new Pokemon({ ...attackerInfo, ability }));
+		const result = battle.getDamage();
+		expect(getDamangeNumberFromResult(result)).toEqual(scenario.with);
+		expect(result.factors.attacker.ability).toBe(
+			scenario.applies ? true : undefined,
+		);
+	}
+});
+
+const dragonEnergy = createMove({
+	id: 820,
+	base: 150,
+	type: "Dragon",
+	category: "Special",
+	target: "allAdjacentFoes",
+});
+
+test.each([
+	{
+		name: "full HP",
+		takenDamage: 0,
+		power: 150,
+		without: [
+			96, 97, 99, 99, 100, 102, 103, 103, 105, 106, 108, 108, 109, 111, 112,
+			114,
+		],
+		with: [
+			142, 144, 145, 147, 148, 150, 151, 154, 156, 157, 159, 160, 162, 163, 165,
+			168,
+		],
+	},
+	{
+		name: "half HP",
+		takenDamage: 100,
+		power: 75,
+		without: [48, 48, 49, 49, 49, 51, 51, 51, 52, 52, 54, 54, 54, 55, 55, 57],
+		with: [72, 73, 73, 75, 75, 76, 76, 78, 79, 79, 81, 81, 82, 82, 84, 85],
+	},
+	{
+		name: "1 HP",
+		takenDamage: 199,
+		power: 1,
+		without: Array<number>(16).fill(1),
+		with: Array<number>(16).fill(1),
+	},
+	{
+		name: "full HP with Dragon Tera",
+		takenDamage: 0,
+		power: 150,
+		tera: true,
+		without: [
+			128, 130, 132, 132, 134, 136, 138, 138, 140, 142, 144, 144, 146, 148, 150,
+			152,
+		],
+		with: [
+			190, 192, 194, 196, 198, 200, 202, 206, 208, 210, 212, 214, 216, 218, 220,
+			224,
+		],
+	},
+])("Dragon Energy in doubles at $name", (scenario) => {
+	const attacker = new Pokemon({
+		types: ["Dragon"],
+		stats: { hp: 200, specialAttack: 150 },
+		takenDamage: scenario.takenDamage,
+		specialForm: scenario.tera ? "Tera" : "None",
+	});
+	const defender = new Pokemon({
+		stats: { defense: 100, specialDefense: 100 },
+	});
+	const battle = new Battle({ attacker, defender, move: dragonEnergy });
+	expect(getBasePower(attacker, defender, dragonEnergy).operator).toBe(
+		scenario.power,
+	);
+
+	expect(getDamangeNumberFromResult(battle.getDamage())).toEqual([
+		...scenario.without,
+	]);
+	// Runtime assignment also normalizes imported ability names.
+	Object.assign(attacker, { ability: " Dragon’s Maw " });
+	const result = battle.getDamage();
+	expect(getDamangeNumberFromResult(result)).toEqual([...scenario.with]);
+	expect(result.factors.attacker.ability).toBe(true);
+	expect(result.factors.field.isDouble).toBe(true);
+	expect(result.factors.attacker.isTera).toBe(scenario.tera);
+});
+
+test("minimum Dragon Energy damage still respects type immunity", () => {
+	const attacker = new Pokemon({
+		types: ["Dragon"],
+		stats: { hp: 200, specialAttack: 150 },
+		takenDamage: 199,
+		ability: "Dragon's Maw",
+	});
+	const defender = new Pokemon({ types: ["Fairy"] });
+	const battle = new Battle({ attacker, defender, move: dragonEnergy });
+	expect(getDamangeNumberFromResult(battle.getDamage())).toEqual(
+		Array<number>(16).fill(0),
+	);
+});
+
+test("Champions Zangoose stacks Facade and Toxic Boost to 280 power", () => {
+	const attacker = new Pokemon({
+		id: 335,
+		name: "Zangoose",
+		stats: { attack: 135 },
+	});
+	const defender = new Pokemon({ stats: { defense: 100, hp: 200 } });
+	const move = createMove({
+		id: 263,
+		base: 70,
+		type: "Normal",
+		category: "Physical",
+	});
+	const options = { attacker, defender, move, field: {} };
+	const battle = new Battle(options);
+
+	expect(getPower(options).operator).toBe(70);
+	attacker.status = "Badly Poisoned";
+	expect(getPower(options).operator).toBe(140);
+
+	attacker.ability = "Toxic Boost";
+	expect(getPower(options).operator).toBe(280);
+	const result = battle.getDamage();
+	const equivalentMove = createMove({
+		base: 280,
+		type: "Normal",
+		category: "Physical",
+	});
+	const equivalent = new Battle({
+		attacker: new Pokemon({ stats: { attack: 135 } }),
+		defender,
+		move: equivalentMove,
+	}).getDamage();
+	expect(result.rolls).toEqual(equivalent.rolls);
+	expect(result.factors.attacker.ability).toBe(true);
+	expect(result.factors.attacker.status).toBe(true);
 });

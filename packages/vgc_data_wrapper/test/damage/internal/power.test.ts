@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createMove } from "../../../src";
+import { createMove, Pokemon } from "../../../src";
 import { getPower } from "../../../src/damage/power";
 import { genTestMon } from "../utils";
 
@@ -175,4 +175,76 @@ test("Misty Terrain Dragon reduction requires a grounded defender", () => {
 		getPower({ attacker, defender: ironBallFlyingDefender, move, field })
 			.operator,
 	).toBe(50);
+});
+
+test.each([
+	{
+		ruleset: "champions",
+		status: "Poisoned",
+		category: "Physical",
+		power: 160,
+	},
+	{
+		ruleset: "champions",
+		status: "Badly Poisoned",
+		category: "Physical",
+		power: 160,
+	},
+	{ ruleset: "champions", status: "Healthy", category: "Physical", power: 80 },
+	{ ruleset: "champions", status: "Burned", category: "Physical", power: 80 },
+	{ ruleset: "champions", status: "Poisoned", category: "Special", power: 80 },
+	{
+		ruleset: "mainSeries",
+		status: "Poisoned",
+		category: "Physical",
+		power: 120,
+	},
+	{
+		ruleset: "mainSeries",
+		status: "Badly Poisoned",
+		category: "Physical",
+		power: 120,
+	},
+	{ ruleset: undefined, status: "Poisoned", category: "Physical", power: 160 },
+] as const)("Toxic Boost in $ruleset with $status and a $category move", ({
+	ruleset,
+	status,
+	category,
+	power,
+}) => {
+	const attacker = new Pokemon({
+		ability: "Toxic Boost",
+		statRuleset: ruleset,
+		status,
+	});
+	const result = getPower({
+		attacker,
+		defender: new Pokemon(),
+		move: createMove({ base: 80, category }),
+		field: {},
+	});
+	expect(result.operator).toBe(power);
+	expect(result.factors?.attacker?.ability).toBe(power > 80 ? true : undefined);
+	expect(result.factors?.attacker?.status).toBe(power > 80 ? true : undefined);
+});
+
+test.each([
+	["Healthy", 70],
+	["Burned", 140],
+	["Paralyzed", 140],
+	["Poisoned", 140],
+	["Badly Poisoned", 140],
+	["Asleep", 70],
+	["Frozen", 70],
+] as const)("Facade power when %s", (status, power) => {
+	const result = getPower({
+		attacker: new Pokemon({ status }),
+		defender: new Pokemon(),
+		move: createMove({ id: 263, base: 70 }),
+		field: {},
+	});
+	expect(result.operator).toBe(power);
+	expect(result.factors?.attacker?.status).toBe(
+		power === 140 ? true : undefined,
+	);
 });

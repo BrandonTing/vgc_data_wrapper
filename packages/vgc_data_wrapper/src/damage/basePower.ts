@@ -161,6 +161,15 @@ export function getBasePower(
 		};
 	}
 	// ====== others
+	// Dragon Energy
+	if (move.id === 820) {
+		const maxHp = attacker.getStat("hp");
+		const currentHp = Math.min(
+			maxHp,
+			Math.max(0, maxHp - attacker.takenDamage),
+		);
+		return { operator: Math.max(1, Math.floor((150 * currentHp) / maxHp)) };
+	}
 	// weather ball
 	const effectiveWeather =
 		attacker.ability === "Mega Sol" ? "Sun" : field?.weather;

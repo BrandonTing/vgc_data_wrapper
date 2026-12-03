@@ -201,3 +201,69 @@ test("invalid EV totals rejected based on statRuleset", () => {
 		}),
 	).toThrow();
 });
+
+test("AI damage normalizes Dragon's Maw and forwards remaining HP to Dragon Energy", () => {
+	const input: AiDamageCalcInput = {
+		...derivedManualInput,
+		attacker: {
+			statMode: "manual",
+			types: ["Dragon"],
+			stats: {
+				hp: 200,
+				attack: 150,
+				defense: 100,
+				specialAttack: 150,
+				specialDefense: 100,
+				speed: 100,
+			},
+			ability: "Dragon’s Maw",
+			takenDamage: 100,
+		},
+		defender: { ...derivedManualInput.defender, statStage: undefined },
+		move: {
+			moveId: 820,
+			base: 150,
+			type: "Dragon",
+			category: "Special",
+			target: "allAdjacentFoes",
+		},
+	};
+	expect(normalizeAiDamageCalcInput(input).attacker.ability).toBe(
+		"Dragon's Maw",
+	);
+	const result = safeCalculateAiDamage(input);
+	expect(result.rolls.map((roll) => roll.number)).toEqual([
+		72, 73, 73, 75, 75, 76, 76, 78, 79, 79, 81, 81, 82, 82, 84, 85,
+	]);
+	expect(result.factors.attacker.ability).toBe(true);
+	expect(result.factors.field.isDouble).toBe(true);
+});
+
+test("AI damage schema accepts catalog abilities and reports invalid names by battler", () => {
+	const input = {
+		...derivedManualInput,
+		attacker: { ...derivedManualInput.attacker, ability: "supremeoverlord2" },
+		defender: { ...derivedManualInput.defender, ability: "intimidate" },
+	};
+	const parsed = AiDamageCalcInputSchema.parse(input);
+	expect(normalizeAiDamageCalcInput(parsed).attacker.ability).toBe(
+		"Supreme Overlord 2",
+	);
+	expect<string | undefined>(
+		normalizeAiDamageCalcInput(parsed).defender.ability,
+	).toBe("Intimidate");
+
+	const invalid = AiDamageCalcInputSchema.safeParse({
+		...input,
+		defender: { ...input.defender, ability: "Dragons Jaw" },
+	});
+	expect(invalid.success).toBe(false);
+	if (!invalid.success) {
+		expect(invalid.error.issues).toContainEqual(
+			expect.objectContaining({
+				message: "Unknown ability",
+				path: ["defender", "ability"],
+			}),
+		);
+	}
+});

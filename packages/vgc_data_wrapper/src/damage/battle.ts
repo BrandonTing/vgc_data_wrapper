@@ -711,8 +711,12 @@ function modifyByOtherDamangeModifiers(
 		},
 	);
 
+	const damage = Math.round(
+		(value.operator * modifier.operator) / 4096 - 0.001,
+	);
 	return {
-		operator: Math.round((value.operator * modifier.operator) / 4096 - 0.001),
+		operator:
+			damage === 0 ? Number(getTypeModifier(option).operator > 0) : damage,
 		factors: modifier.factors,
 	};
 }
