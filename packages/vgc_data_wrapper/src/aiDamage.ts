@@ -9,6 +9,7 @@ import type {
 	Type,
 } from "./damage/config";
 import { Pokemon } from "./pokemon";
+import { findAbilityName, normalizeAbility } from "./pokemon/ability";
 import type { Ability, Item } from "./pokemon/typeHelper";
 
 const statSchema = z
@@ -128,7 +129,12 @@ const commonBattlerSchema = z
 			.strict()
 			.optional(),
 		statStage: statStageSchema.optional(),
-		ability: z.string().optional(),
+		ability: z
+			.string()
+			.refine((name) => findAbilityName(name) !== undefined, {
+				message: "Unknown ability",
+			})
+			.optional(),
 		item: z.string().optional(),
 		teraType: teraTypeSchema.optional(),
 		specialForm: specialFormSchema.optional(),
@@ -322,7 +328,7 @@ function normalizeBattler(
 		individualValues: { ...ivDefault, ...(input.individualValues ?? {}) },
 		stats: input.statMode === "manual" ? input.stats : undefined,
 		statStage: { ...stageDefault, ...(input.statStage ?? {}) },
-		ability: input.ability as Ability | undefined,
+		ability: normalizeAbility(input.ability) as Ability | undefined,
 		item: input.item as Item | undefined,
 		teraType: input.teraType,
 		specialForm: input.specialForm ?? "None",

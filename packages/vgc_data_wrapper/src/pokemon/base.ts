@@ -1,5 +1,6 @@
 import type { Stat, TeraTypes, Type } from "../damage/config";
 import type { Flags } from "../typeUtils";
+import { normalizeAbility } from "./ability";
 import type { Ability, Item } from "./typeHelper";
 
 export type Gender = "Male" | "Female" | "Unknown";
@@ -110,7 +111,7 @@ export class Pokemon implements IPokemon {
 	isDynamax = false;
 	isGDynamax = false;
 	weight: number;
-	ability?: Ability;
+	declare ability?: Ability;
 	gender: Gender;
 	status: Status;
 	baseStat: Stat;
@@ -142,8 +143,10 @@ export class Pokemon implements IPokemon {
 				| "individualValues"
 				| "effortValues"
 				| "statStage"
+				| "ability"
 			>
 		> & {
+				ability?: string;
 				stats?: Partial<Stat>;
 				baseStat?: Partial<Stat>;
 				individualValues?: Partial<Stat>;
@@ -160,7 +163,16 @@ export class Pokemon implements IPokemon {
 		this.teraType = info?.teraType || this.types[0];
 		this.specialForm = info?.specialForm ?? "None";
 		this.weight = info?.weight ?? 0;
-		this.ability = info?.ability;
+		let ability = normalizeAbility(info?.ability);
+		// Keep ability as an own enumerable property for spreading and serialization.
+		Object.defineProperty(this, "ability", {
+			configurable: true,
+			enumerable: true,
+			get: () => ability,
+			set: (input: string | undefined) => {
+				ability = normalizeAbility(input);
+			},
+		});
 		this.gender = info?.gender ?? "Unknown";
 		this.status = info?.status ?? "Healthy";
 		this.item = info?.item;
@@ -179,6 +191,7 @@ export class Pokemon implements IPokemon {
 		this.flags = info?.flags;
 		this.moves = info?.moves ?? [];
 		this.sprite = info?.sprite;
+		this.takenDamage = info?.takenDamage ?? 0;
 	}
 
 	getStat(key: keyof Stat, countStageChanges = true): number {

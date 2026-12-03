@@ -2,7 +2,7 @@ import items from "../../data/item.json";
 import type { Stat, TeraTypes } from "../damage/config";
 import { type Gender, Pokemon } from "./base";
 import { pokemonSchema } from "./schema";
-import type { Ability, Item } from "./typeHelper";
+import type { Item } from "./typeHelper";
 
 type JsonBodyResponse = {
 	json: () => Promise<unknown>;
@@ -129,7 +129,7 @@ export async function getPokemonFromPaste(paste: string): Promise<Pokemon> {
 type PokemonInfoFromPaste = Partial<{
 	name: string;
 	item: string;
-	ability: Ability;
+	ability: string;
 	level: number;
 	ev: Partial<Stat>;
 	nature: Pokemon["nature"];
@@ -166,7 +166,7 @@ function parsePaste(paste: string): PokemonInfoFromPaste {
 			continue;
 		}
 		if (line.includes("Ability: ")) {
-			info.ability = line.split("Ability: ")[1]?.trim() as Ability;
+			info.ability = line.slice(line.indexOf("Ability: ") + "Ability: ".length);
 			continue;
 		}
 		if (line.includes("Level: ")) {

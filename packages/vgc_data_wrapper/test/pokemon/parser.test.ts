@@ -78,3 +78,14 @@ Adamant Nature
 	expect(landorusTherian.gender).toEqual("Male");
 	expect(landorusTherian.types).toEqual(["Ground", "Flying"]);
 });
+
+test.each([
+	["Dragon’s Maw", "Dragon's Maw"],
+	["dragonsmaw", "Dragon's Maw"],
+	["intimidate", "Intimidate"],
+	["Custom Ability", "Custom Ability"],
+])("canonicalizes known paste abilities and preserves custom names (%s)", async (input, expected) => {
+	const pokemon = await getPokemonFromPaste(`Regidrago\nAbility: ${input}  `);
+	expect<string | undefined>(pokemon.ability).toBe(expected);
+	expect<string | undefined>({ ...pokemon }.ability).toBe(expected);
+});
